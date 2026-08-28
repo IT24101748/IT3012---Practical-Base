@@ -2,7 +2,7 @@ import random
 from collections import deque
 import heapq
 import math
-
+from logic_engine import KnowledgeBase
 
 class GreedyGridAgent:
     """A simple agent that tries to move around systematically to clear the grid."""
@@ -82,6 +82,17 @@ class SearchAgent:
         self.active_algo = 'DFS'
         self.agent_pos = (0, 0)
         self.last_action = None
+        self.kb = KnowledgeBase()
+
+        self.kb.tell_rule(
+            ['TargetVisible', 'HasDust'],
+            'SafeToEngage'
+        )
+
+        self.kb.tell_rule(
+            ['SafeToEngage', 'BloodseekerMissing'],
+            'Retreat'
+        )
 
     # Step 1.1: Manhattan Distance
     def manhattan_distance(self, pos, goal):
@@ -96,7 +107,7 @@ class SearchAgent:
         return math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2)
 
     # Step 1.2: A* Search
-    def astar_search(self, start_pos, goal_pos, walls, grid_size, heuristic_type='manhattan'):
+    def astar_search(self, start_pos, goal_pos, walls, grid_size, tile_percepts=None, heuristic_type='manhattan'):
         frontier = []
         reached_states = set()
 
@@ -132,6 +143,21 @@ class SearchAgent:
 
             for neighbor, action in neighbors:
                 if neighbor in walls or neighbor in reached_states:
+                    continue
+
+                # Clear previous facts for this tile
+                self.kb.clear_facts()
+
+                # Add percepts for this specific tile
+                if tile_percepts and neighbor in tile_percepts:
+                    for fact in tile_percepts[neighbor]:
+                        self.kb.tell_fact(fact)
+
+                # Run forward chaining
+                self.kb.forward_chain()
+
+                # Skip infeasible tile if Retreat is deduced
+                if 'Retreat' in self.kb.facts:
                     continue
 
                 g_new = g_cost + 1
