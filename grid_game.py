@@ -5,7 +5,7 @@ import random
 class GridHuntGame:
     """A small Pacman-style grid environment (4x4) where an agent collects food."""
 
-    def __init__(self, width=4, height=4):
+    def __init__(self, width=4, height=4, num_toxic_traps=2):
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
@@ -14,6 +14,18 @@ class GridHuntGame:
         self.food_positions = {[1, 2], [2, 3], [3, 0], [2, 1]}
         self.walls = {[1, 1], [2, 2]}
 
+        # Generate toxic traps avoiding position (0,0), walls, and food
+        self.toxic_traps = set()
+        while len(self.toxic_traps) < num_toxic_traps:
+            tx = random.randint(0, self.width - 1)
+            ty = random.randint(0, self.height - 1)
+            pos_tuple = (tx, ty)
+            if (pos_tuple != (0, 0) and 
+                pos_tuple not in self.walls and 
+                pos_tuple not in self.food_positions and
+                pos_tuple not in self.toxic_traps):
+                self.toxic_traps.add(pos_tuple)
+
         self.score = 0
         self.steps = 0
 
@@ -21,6 +33,7 @@ class GridHuntGame:
         return {
             'agent_pos': list(self.agent_pos),
             'smells_food': tuple(self.agent_pos) in self.food_positions,
+            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,  # NEW SENSOR
             'hit_wall': tuple(self.agent_pos) in self.walls,
             'score': self.score,
             'remaining_food': len(self.food_positions)
@@ -50,6 +63,11 @@ class GridHuntGame:
         if tuple_pos in self.food_positions:
             self.food_positions.remove(tuple_pos)
             self.score += 20  # Reward for eating food pellet
+
+        # Check for toxic traps
+        if tuple_pos in self.toxic_traps:
+            self.score -= 10  # Penalty for stepping on toxic trap
+            self.toxic_traps.remove(tuple_pos)  # Trap is consumed/disappears
 
     def is_done(self) -> bool:
         return len(self.food_positions) == 0 or self.steps >= 20
